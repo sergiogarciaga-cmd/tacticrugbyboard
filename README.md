@@ -1,0 +1,34 @@
+# Pizarra táctica de rugby
+
+Aplicación web para que entrenadores dibujen jugadores, formaciones y jugadas sobre una cancha
+de rugby y las vean animadas. Las jugadas se organizan en libros de jugadas.
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev        # servidor de desarrollo
+npm test           # pruebas del modelo y del motor
+npm run build      # compilación de producción
+```
+
+## Arquitectura
+
+- `src/modelo/`: modelo de datos puro, sin React. Coordenadas en metros reales de la cancha.
+  - `tipos.ts`: tipos base (punto, cancha, modalidad, plantilla).
+  - `modalidades.ts`: configuraciones de cada modalidad (Rugby 15; Rugby 7 se agregará como otra configuración).
+  - `cancha.ts`: geometría de la cancha (líneas, postes, límites) generada desde la configuración.
+- `src/vista/`: componentes React que dibujan el modelo en SVG. El `viewBox` está en metros,
+  así la cancha escala a cualquier pantalla.
+
+Sistema de coordenadas: `x` a lo largo (0 = línea de ensayo izquierda, 100 = derecha; los
+in-goal tienen x negativo o mayor que 100), `y` a lo ancho (0 = touch superior, 70 = inferior).
+
+## Hoja de ruta
+
+1. Proyecto base y cancha de Rugby 15 a escala. ✅
+2. Jugadores (15 contra 15) y balón, arrastrables con el dedo o el ratón.
+3. Dibujo de carrera (flecha continua) y pase (flecha discontinua).
+4. Motor de animación y línea de tiempo por fases.
+5. Resto de herramientas (tackle, finta, side-step, patadas, ruck, maul, scrum, line-out, texto).
+6. Libros de jugadas, guardado local y exportar/importar JSON.
