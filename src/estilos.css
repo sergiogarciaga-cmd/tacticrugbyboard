@@ -111,3 +111,35 @@ body,
 .ficha:active {
   cursor: grabbing;
 }
+
+.herramientas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  background: #132a1c;
+  border-top: 1px solid #23432e;
+}
+
+.herramienta[aria-pressed='true'] {
+  background: #f1f5f2;
+  color: #10231a;
+  border-color: #f1f5f2;
+  font-weight: 600;
+}
+
+.ayuda {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  margin-right: auto;
+  padding-left: 8px;
+}
+
+.boton.secundario {
+  background: transparent;
+}
+
+.accion.borrable {
+  cursor: pointer;
+}
