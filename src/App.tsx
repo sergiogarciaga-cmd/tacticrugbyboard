@@ -1,12 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { usarTablero, type Herramienta } from './estado/tablero';
-import { posicionesAlInicioDeFase } from './modelo/acciones';
+import { NOMBRES_PATADA, posicionesAlInicioDeFase, type VariantePatada } from './modelo/acciones';
 import { generarMarcas } from './modelo/cancha';
 import { DESPLAZAMIENTO_BALON } from './modelo/jugada';
 import type { Punto } from './modelo/tipos';
 import { calcularLineaDeTiempo, estadoEn } from './motor/motor';
 import { Cancha } from './vista/Cancha';
-import { CapaAcciones } from './vista/CapaAcciones';
+import { CapaAcciones, MarcaTackle } from './vista/CapaAcciones';
 import { CapaDibujo } from './vista/CapaDibujo';
 import { FichaBalon } from './vista/FichaBalon';
 import { FichaJugador } from './vista/FichaJugador';
@@ -15,7 +15,10 @@ import { Reproductor } from './vista/Reproductor';
 const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
   { id: 'mover', nombre: 'Mover', ayuda: 'Arrastra jugadores y balón' },
   { id: 'carrera', nombre: 'Carrera', ayuda: 'Toca un jugador y dibuja su recorrido' },
+  { id: 'finta', nombre: 'Finta', ayuda: 'Dibuja el recorrido con sus cambios de dirección (side-step)' },
   { id: 'pase', nombre: 'Pase', ayuda: 'Arrastra del pasador al receptor' },
+  { id: 'patada', nombre: 'Patada', ayuda: 'Arrastra del pateador al punto donde cae el balón' },
+  { id: 'tackle', nombre: 'Tackle', ayuda: 'Arrastra del placador al rival' },
   { id: 'borrar', nombre: 'Borrar', ayuda: 'Toca una flecha para borrarla' },
 ];
 
@@ -61,7 +64,7 @@ export function App() {
   const posBalon = animado ? animado.balon.pos : posBalonEdicion;
   // Las posiciones de partida solo se editan en la primera fase; las demás salen de las carreras.
   const puedeMover = !modoVista && herramienta === 'mover' && faseActiva === 0;
-  const dibujando = !modoVista && (herramienta === 'carrera' || herramienta === 'pase');
+  const dibujando = !modoVista && herramienta !== 'mover' && herramienta !== 'borrar';
   const ayuda =
     herramienta === 'mover' && faseActiva > 0
       ? 'Las posiciones de partida se cambian en la Fase 1'
@@ -97,10 +100,22 @@ export function App() {
             {h.nombre}
           </button>
         ))}
+        {herramienta === 'patada' && !modoVista && (
+          <span className="grupo" role="group" aria-label="Tipo de patada">
+            {(Object.keys(NOMBRES_PATADA) as VariantePatada[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                className="boton subopcion"
+                aria-pressed={t.variantePatada === v}
+                onClick={() => t.elegirVariantePatada(v)}
+              >
+                {NOMBRES_PATADA[v]}
+              </button>
+            ))}
+          </span>
+        )}
         <span className="ayuda">{modoVista ? 'Viendo la animación. Toca una herramienta para editar.' : ayuda}</span>
-        <button type="button" className="boton secundario" onClick={t.limpiarFase} disabled={modoVista}>
-          Borrar flechas de la fase
-        </button>
       </nav>
       <main className={`tablero ${modoVista ? 'modo-vista' : ''}`}>
         <Cancha cancha={modalidad.cancha}>
@@ -120,8 +135,9 @@ export function App() {
                 alMover={t.moverJugador}
               />
             ))}
-            <FichaBalon posicion={posBalon} alSoltar={t.soltarBalon} />
+            <FichaBalon posicion={posBalon} altura={animado?.balon.altura ?? 0} alSoltar={t.soltarBalon} />
           </g>
+          {animado?.placajes.map((p) => <MarcaTackle key={p.accionId} punto={p.punto} />)}
           {dibujando && (
             <CapaDibujo
               jugada={jugada}
@@ -130,6 +146,8 @@ export function App() {
               limites={limites}
               alTerminarCarrera={t.agregarCarrera}
               alTerminarPase={t.agregarPase}
+              alTerminarTackle={t.agregarTackle}
+              alTerminarPatada={t.agregarPatada}
             />
           )}
         </Cancha>
@@ -145,6 +163,7 @@ export function App() {
         alElegirFase={irAFase}
         alAgregarFase={t.agregarFase}
         alEliminarFase={t.eliminarFaseActiva}
+        alLimpiarFase={t.limpiarFase}
         alReproducir={() => {
           const desde =
             tiempo === null ? (linea.fases[faseActiva]?.inicio ?? 0) : tiempo >= linea.duracion ? 0 : tiempo;

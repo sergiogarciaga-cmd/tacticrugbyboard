@@ -12,6 +12,7 @@ interface Props {
   alElegirFase: (i: number) => void;
   alAgregarFase: () => void;
   alEliminarFase: () => void;
+  alLimpiarFase: () => void;
   alReproducir: () => void;
   alPausar: () => void;
   alEditar: () => void;
@@ -47,6 +48,9 @@ export function Reproductor(p: Props) {
         </button>
         <button type="button" className="boton secundario" onClick={p.alEliminarFase} disabled={total <= 1}>
           Eliminar fase
+        </button>
+        <button type="button" className="boton secundario" onClick={p.alLimpiarFase} disabled={modoVista}>
+          Borrar flechas de la fase
         </button>
       </div>
       <div className="fila controles">

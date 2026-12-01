@@ -6,3 +6,5 @@ export const COLORES_EQUIPO: Record<Equipo, { relleno: string; borde: string; te
 };
 
 export const COLOR_PASE = '#fde047';
+export const COLOR_PATADA = '#fdba74';
+export const COLOR_TACKLE = '#ffffff';
