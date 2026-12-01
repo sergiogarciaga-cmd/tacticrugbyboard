@@ -1,25 +1,31 @@
 import { useEffect, useMemo } from 'react';
 import { usarTablero, type Herramienta } from './estado/tablero';
 import { NOMBRES_PATADA, posicionesAlInicioDeFase, type VariantePatada } from './modelo/acciones';
+import { LARGO_MAXIMO_TEXTO, NOMBRES_SIMBOLO, type TipoSimbolo } from './modelo/anotaciones';
 import { generarMarcas } from './modelo/cancha';
 import { DESPLAZAMIENTO_BALON } from './modelo/jugada';
 import type { Punto } from './modelo/tipos';
 import { calcularLineaDeTiempo, estadoEn } from './motor/motor';
 import { Cancha } from './vista/Cancha';
 import { CapaAcciones, MarcaTackle } from './vista/CapaAcciones';
-import { CapaDibujo } from './vista/CapaDibujo';
+import { CapaAnotaciones } from './vista/CapaAnotaciones';
+import { CapaAnotar } from './vista/CapaAnotar';
+import { CapaDibujo, type HerramientaDibujo } from './vista/CapaDibujo';
 import { FichaBalon } from './vista/FichaBalon';
 import { FichaJugador } from './vista/FichaJugador';
 import { Reproductor } from './vista/Reproductor';
 
 const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
-  { id: 'mover', nombre: 'Mover', ayuda: 'Arrastra jugadores y balón' },
+  { id: 'mover', nombre: 'Mover', ayuda: 'Arrastra jugadores, balón, símbolos y textos' },
   { id: 'carrera', nombre: 'Carrera', ayuda: 'Toca un jugador y dibuja su recorrido' },
   { id: 'finta', nombre: 'Finta', ayuda: 'Dibuja el recorrido con sus cambios de dirección (side-step)' },
   { id: 'pase', nombre: 'Pase', ayuda: 'Arrastra del pasador al receptor' },
   { id: 'patada', nombre: 'Patada', ayuda: 'Arrastra del pateador al punto donde cae el balón' },
   { id: 'tackle', nombre: 'Tackle', ayuda: 'Arrastra del placador al rival' },
-  { id: 'borrar', nombre: 'Borrar', ayuda: 'Toca una flecha para borrarla' },
+  { id: 'simbolo', nombre: 'Símbolo', ayuda: 'Toca la cancha para poner el símbolo' },
+  { id: 'texto', nombre: 'Texto', ayuda: 'Escribe el texto y toca la cancha para ponerlo' },
+  { id: 'lapiz', nombre: 'Lápiz', ayuda: 'Dibuja a mano alzada' },
+  { id: 'borrar', nombre: 'Borrar', ayuda: 'Toca una flecha, símbolo o texto para borrarlo' },
 ];
 
 export function App() {
@@ -64,10 +70,11 @@ export function App() {
   const posBalon = animado ? animado.balon.pos : posBalonEdicion;
   // Las posiciones de partida solo se editan en la primera fase; las demás salen de las carreras.
   const puedeMover = !modoVista && herramienta === 'mover' && faseActiva === 0;
-  const dibujando = !modoVista && herramienta !== 'mover' && herramienta !== 'borrar';
+  const anotando = !modoVista && (herramienta === 'simbolo' || herramienta === 'texto' || herramienta === 'lapiz');
+  const dibujando = !modoVista && !anotando && herramienta !== 'mover' && herramienta !== 'borrar';
   const ayuda =
     herramienta === 'mover' && faseActiva > 0
-      ? 'Las posiciones de partida se cambian en la Fase 1'
+      ? 'Las posiciones de partida se cambian en la Fase 1; símbolos y textos se mueven en cualquier fase'
       : HERRAMIENTAS.find((h) => h.id === herramienta)?.ayuda;
 
   const irAFase = (i: number) => {
@@ -115,15 +122,47 @@ export function App() {
             ))}
           </span>
         )}
+        {herramienta === 'simbolo' && !modoVista && (
+          <span className="grupo" role="group" aria-label="Símbolo">
+            {(Object.keys(NOMBRES_SIMBOLO) as TipoSimbolo[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                className="boton subopcion"
+                aria-pressed={t.simbolo === v}
+                onClick={() => t.elegirSimbolo(v)}
+              >
+                {NOMBRES_SIMBOLO[v]}
+              </button>
+            ))}
+          </span>
+        )}
+        {herramienta === 'texto' && !modoVista && (
+          <input
+            id="texto-nuevo"
+            className="campo-texto"
+            type="text"
+            value={t.textoNuevo}
+            maxLength={LARGO_MAXIMO_TEXTO}
+            aria-label="Texto a poner en la cancha"
+            onChange={(e) => t.escribirTexto(e.target.value)}
+          />
+        )}
         <span className="ayuda">{modoVista ? 'Viendo la animación. Toca una herramienta para editar.' : ayuda}</span>
       </nav>
       <main className={`tablero ${modoVista ? 'modo-vista' : ''}`}>
         <Cancha cancha={modalidad.cancha}>
+          <CapaAnotaciones
+            anotaciones={jugada.fases[faseMostrada]?.anotaciones ?? []}
+            modo={modoVista ? 'ver' : herramienta === 'mover' ? 'mover' : herramienta === 'borrar' ? 'borrar' : 'ver'}
+            alMover={t.moverAnotacion}
+            alBorrar={t.eliminarElemento}
+          />
           <g opacity={modoVista ? 0.35 : 1}>
             <CapaAcciones
               jugada={jugada}
               indiceFase={faseMostrada}
-              alTocar={!modoVista && herramienta === 'borrar' ? t.eliminarAccion : undefined}
+              alTocar={!modoVista && herramienta === 'borrar' ? t.eliminarElemento : undefined}
             />
           </g>
           <g className="capa-fichas" pointerEvents={puedeMover ? undefined : 'none'}>
@@ -138,11 +177,20 @@ export function App() {
             <FichaBalon posicion={posBalon} altura={animado?.balon.altura ?? 0} alSoltar={t.soltarBalon} />
           </g>
           {animado?.placajes.map((p) => <MarcaTackle key={p.accionId} punto={p.punto} />)}
+          {anotando && (
+            <CapaAnotar
+              herramienta={herramienta}
+              simbolo={t.simbolo}
+              texto={t.textoNuevo}
+              limites={limites}
+              alAgregar={t.agregarAnotacion}
+            />
+          )}
           {dibujando && (
             <CapaDibujo
               jugada={jugada}
               indiceFase={faseActiva}
-              herramienta={herramienta}
+              herramienta={herramienta as HerramientaDibujo}
               limites={limites}
               alTerminarCarrera={t.agregarCarrera}
               alTerminarPase={t.agregarPase}
