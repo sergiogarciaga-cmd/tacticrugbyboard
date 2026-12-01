@@ -143,3 +143,62 @@ body,
 .accion.borrable {
   cursor: pointer;
 }
+
+.reproductor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  background: var(--barra);
+  border-top: 1px solid #23432e;
+}
+
+.reproductor .fila {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.boton[aria-pressed='true'] {
+  background: #f1f5f2;
+  color: #10231a;
+  border-color: #f1f5f2;
+  font-weight: 600;
+}
+
+.boton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.boton.icono {
+  min-width: 44px;
+  font-size: 1.1rem;
+  padding: 6px 10px;
+}
+
+.boton.principal {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #1b1405;
+}
+
+.barra-tiempo {
+  flex: 1;
+  min-width: 160px;
+  height: 32px;
+  accent-color: #f59e0b;
+}
+
+.tiempo {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+  min-width: 110px;
+}
+
+.grupo {
+  display: flex;
+  gap: 4px;
+}

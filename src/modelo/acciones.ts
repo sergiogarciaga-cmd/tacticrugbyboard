@@ -200,3 +200,20 @@ export function segmentoPase(jugada: Jugada, indiceFase: number, pase: AccionPas
   const b = pos.get(pase.receptorId);
   return a && b ? [a, b] : undefined;
 }
+
+/** Agrega una fase vacía al final, con un id que no se repite. */
+export function agregarFase(jugada: Jugada): Jugada {
+  const numeros = jugada.fases.map((f) => Number(f.id.replace('fase-', '')) || 0);
+  const siguiente = Math.max(0, ...numeros) + 1;
+  const fase = { ...crearFase(siguiente), nombre: `Fase ${jugada.fases.length + 1}` };
+  return { ...jugada, fases: [...jugada.fases, fase] };
+}
+
+/** Elimina una fase y renumera los nombres. Siempre queda al menos una fase. */
+export function eliminarFase(jugada: Jugada, indiceFase: number): Jugada {
+  if (jugada.fases.length <= 1 || !jugada.fases[indiceFase]) return jugada;
+  const fases = jugada.fases
+    .filter((_, i) => i !== indiceFase)
+    .map((f, i) => ({ ...f, nombre: `Fase ${i + 1}` }));
+  return { ...jugada, fases };
+}

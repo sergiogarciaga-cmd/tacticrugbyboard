@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   agregarCarrera,
+  agregarFase,
+  eliminarFase,
   agregarPase,
   CATALOGO_ACCIONES,
   crearFase,
@@ -164,5 +166,29 @@ describe('catálogo y validación', () => {
       fases: [{ ...j.fases[0], acciones: [{ id: 'x', tipo: 'pase', actorId: 'ataque-9', receptorId: 'fantasma' }] }],
     };
     expect(validarJugada(mala, cancha)).toEqual(['La acción x usa un jugador inexistente: fantasma']);
+  });
+});
+
+describe('fases', () => {
+  it('agrega fases con ids únicos y nombres correlativos', () => {
+    let j = agregarFase(agregarFase(base()));
+    expect(j.fases.map((f) => f.nombre)).toEqual(['Fase 1', 'Fase 2', 'Fase 3']);
+    j = eliminarFase(j, 1);
+    expect(j.fases.map((f) => f.nombre)).toEqual(['Fase 1', 'Fase 2']);
+    j = agregarFase(j);
+    const ids = j.fases.map((f) => f.id);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('no elimina la última fase', () => {
+    const j = base();
+    expect(eliminarFase(j, 0)).toBe(j);
+  });
+
+  it('al eliminar una fase, la siguiente empieza donde terminaba la anterior', () => {
+    let j = agregarFase(agregarFase(base()));
+    j = agregarCarrera(j, 1, 'ataque-10', [{ x: 45, y: 27 }]);
+    j = eliminarFase(j, 1);
+    expect(posicionesAlInicioDeFase(j, 1).get('ataque-10')).toEqual(posDe(j, 'ataque-10'));
   });
 });

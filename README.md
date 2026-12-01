@@ -21,6 +21,7 @@ npm run build      # compilación de producción
   - `jugada.ts`: documento de jugada (jugadores, balón) y operaciones puras para moverlos.
   - `formaciones.ts`: formación inicial de cada equipo.
   - `acciones.ts`: fases y acciones (carrera, pase) con un catálogo extensible de tipos.
+- `src/motor/`: motor de animación puro. `calcularLineaDeTiempo(jugada)` calcula los tiempos de cada acción y `estadoEn(linea, t)` devuelve dónde están jugadores y balón en el instante t.
 - `src/estado/`: estado de la aplicación (Zustand), que llama a las operaciones del modelo.
 - `src/vista/`: componentes React que dibujan el modelo en SVG. El `viewBox` está en metros,
   así la cancha escala a cualquier pantalla.
@@ -33,6 +34,6 @@ in-goal tienen x negativo o mayor que 100), `y` a lo ancho (0 = touch superior, 
 1. Proyecto base y cancha de Rugby 15 a escala. ✅
 2. Jugadores (15 contra 15) y balón, arrastrables con el dedo o el ratón. ✅
 3. Dibujo de carrera (flecha continua) y pase (flecha discontinua). ✅
-4. Motor de animación y línea de tiempo por fases.
+4. Motor de animación y línea de tiempo por fases. ✅
 5. Resto de herramientas (tackle, finta, side-step, patadas, ruck, maul, scrum, line-out, texto).
 6. Libros de jugadas, guardado local y exportar/importar JSON.
