@@ -1,4 +1,5 @@
 import { limitarALimites } from './cancha';
+import { jugadoresDeAccion, type Fase } from './acciones';
 import type { CanchaConfig, ModalidadId, Punto } from './tipos';
 
 export type Equipo = 'ataque' | 'defensa';
@@ -15,13 +16,14 @@ export interface Jugador {
 /** El balón lo lleva un jugador o está suelto en un punto de la cancha. */
 export type Balon = { portadorId: string } | { pos: Punto };
 
-/** Documento de una jugada. Las fases y acciones se agregan en los hitos siguientes. */
+/** Documento de una jugada: estado inicial (jugadores y balón) y fases ordenadas con acciones. */
 export interface Jugada {
   id: string;
   nombre: string;
   modalidad: ModalidadId;
   jugadores: Jugador[];
   balon: Balon;
+  fases: Fase[];
 }
 
 /** Distancia (m) dentro de la cual el balón soltado queda en manos de un jugador. */
@@ -100,6 +102,13 @@ export function validarJugada(jugada: Jugada, cancha: CanchaConfig): string[] {
   }
   if ('portadorId' in jugada.balon && !ids.has(jugada.balon.portadorId)) {
     errores.push(`El portador del balón no existe: ${jugada.balon.portadorId}`);
+  }
+  for (const fase of jugada.fases) {
+    for (const a of fase.acciones) {
+      for (const id of jugadoresDeAccion(a)) {
+        if (!ids.has(id)) errores.push(`La acción ${a.id} usa un jugador inexistente: ${id}`);
+      }
+    }
   }
   return errores;
 }

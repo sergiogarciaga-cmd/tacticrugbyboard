@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { generarMarcas } from '../modelo/cancha';
 import type { CanchaConfig } from '../modelo/tipos';
+import { DefinicionesFlechas } from './CapaAcciones';
 
 interface Props {
   cancha: CanchaConfig;
@@ -50,6 +51,7 @@ export function Cancha({ cancha, margen = 3, children }: Props) {
       role="img"
       aria-label="Cancha de rugby"
     >
+      <DefinicionesFlechas />
       <rect x={limites.x - margen} y={limites.y - margen} width={limites.ancho + 2 * margen} height={limites.alto + 2 * margen} fill="#1f5f2e" />
       <rect x={marcas.campoDeJuego.x} y={0} width={marcas.campoDeJuego.ancho} height={cancha.ancho} fill="#358a46" />
       {franjas}

@@ -1,14 +1,11 @@
 import { memo } from 'react';
 import type { Jugador } from '../modelo/jugada';
 import type { Punto } from '../modelo/tipos';
+import { COLORES_EQUIPO } from './colores';
 import { useArrastre } from './useArrastre';
 
 export const RADIO_FICHA = 1.3;
 
-const COLORES = {
-  ataque: { relleno: '#1d4ed8', borde: '#dbeafe', texto: '#ffffff' },
-  defensa: { relleno: '#dc2626', borde: '#fee2e2', texto: '#ffffff' },
-} as const;
 
 interface Props {
   jugador: Jugador;
@@ -21,7 +18,7 @@ export const FichaJugador = memo(function FichaJugador({ jugador, posicion, alMo
     posicion: jugador.pos,
     alMover: (p) => alMover(jugador.id, p),
   });
-  const c = COLORES[jugador.equipo];
+  const c = COLORES_EQUIPO[jugador.equipo];
   const equipo = jugador.equipo === 'ataque' ? 'Ataque' : 'Defensa';
   return (
     <g
