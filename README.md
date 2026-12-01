@@ -18,6 +18,9 @@ npm run build      # compilación de producción
   - `tipos.ts`: tipos base (punto, cancha, modalidad, plantilla).
   - `modalidades.ts`: configuraciones de cada modalidad (Rugby 15; Rugby 7 se agregará como otra configuración).
   - `cancha.ts`: geometría de la cancha (líneas, postes, límites) generada desde la configuración.
+  - `jugada.ts`: documento de jugada (jugadores, balón) y operaciones puras para moverlos.
+  - `formaciones.ts`: formación inicial de cada equipo.
+- `src/estado/`: estado de la aplicación (Zustand), que llama a las operaciones del modelo.
 - `src/vista/`: componentes React que dibujan el modelo en SVG. El `viewBox` está en metros,
   así la cancha escala a cualquier pantalla.
 
@@ -27,7 +30,7 @@ in-goal tienen x negativo o mayor que 100), `y` a lo ancho (0 = touch superior, 
 ## Hoja de ruta
 
 1. Proyecto base y cancha de Rugby 15 a escala. ✅
-2. Jugadores (15 contra 15) y balón, arrastrables con el dedo o el ratón.
+2. Jugadores (15 contra 15) y balón, arrastrables con el dedo o el ratón. ✅
 3. Dibujo de carrera (flecha continua) y pase (flecha discontinua).
 4. Motor de animación y línea de tiempo por fases.
 5. Resto de herramientas (tackle, finta, side-step, patadas, ruck, maul, scrum, line-out, texto).
