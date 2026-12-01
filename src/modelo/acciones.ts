@@ -13,13 +13,40 @@ interface AccionBase {
 }
 
 /**
- * Carrera: el jugador recorre la trayectoria. El punto de partida no se guarda: es la posición
- * del jugador al iniciar la fase, así la carrera sigue al jugador si se cambia su posición previa.
+ * Carrera o finta: el jugador recorre la trayectoria. El punto de partida no se guarda: es la
+ * posición del jugador al iniciar la fase, así la carrera sigue al jugador si se cambia su
+ * posición previa. La finta (side-step, cambio de dirección) se anima igual y se dibuja en zigzag.
  */
 export interface AccionCarrera extends AccionBase {
-  tipo: 'carrera';
+  tipo: 'carrera' | 'finta';
   /** Puntos por los que pasa después de su posición inicial; el último es el destino. */
   trayectoria: Punto[];
+}
+
+export type TipoMovimiento = AccionCarrera['tipo'];
+
+/** Tackle: el actor va a placar al objetivo (un rival) en el punto donde este termina la fase. */
+export interface AccionTackle extends AccionBase {
+  tipo: 'tackle';
+  objetivoId: string;
+}
+
+export type VariantePatada = 'grubber' | 'box' | 'cruzada';
+
+export const NOMBRES_PATADA: Record<VariantePatada, string> = {
+  grubber: 'Grubber',
+  box: 'Box kick',
+  cruzada: 'Cross kick',
+};
+
+/**
+ * Patada: el portador patea el balón a un punto. Si un compañero o rival termina la fase cerca
+ * de ese punto, recibe el balón; si no, queda suelto allí.
+ */
+export interface AccionPatada extends AccionBase {
+  tipo: 'patada';
+  variante: VariantePatada;
+  destino: Punto;
 }
 
 /**
@@ -31,18 +58,27 @@ export interface AccionPase extends AccionBase {
   receptorId: string;
 }
 
-export type Accion = AccionCarrera | AccionPase;
+export type Accion = AccionCarrera | AccionPase | AccionTackle | AccionPatada;
 export type TipoAccion = Accion['tipo'];
 
 export interface DefinicionAccion {
   nombre: string;
-  trazo: 'continuo' | 'discontinuo';
+  trazo: 'continuo' | 'discontinuo' | 'zigzag' | 'punteado';
+  /** Si la acción desplaza al actor (solo una por jugador y fase). */
+  mueveAlActor: boolean;
 }
 
 export const CATALOGO_ACCIONES: Record<TipoAccion, DefinicionAccion> = {
-  carrera: { nombre: 'Carrera', trazo: 'continuo' },
-  pase: { nombre: 'Pase', trazo: 'discontinuo' },
+  carrera: { nombre: 'Carrera', trazo: 'continuo', mueveAlActor: true },
+  finta: { nombre: 'Finta', trazo: 'zigzag', mueveAlActor: true },
+  tackle: { nombre: 'Tackle', trazo: 'continuo', mueveAlActor: true },
+  pase: { nombre: 'Pase', trazo: 'discontinuo', mueveAlActor: false },
+  patada: { nombre: 'Patada', trazo: 'punteado', mueveAlActor: false },
 };
+
+export function esMovimiento(a: Accion): a is AccionCarrera {
+  return a.tipo === 'carrera' || a.tipo === 'finta';
+}
 
 export interface Fase {
   id: string;
@@ -54,6 +90,8 @@ export interface Fase {
 export const LARGO_MINIMO_CARRERA = 1;
 /** Tolerancia (m) al simplificar el trazo a mano alzada. */
 export const TOLERANCIA_TRAZO = 0.3;
+/** En la finta se conserva más detalle del trazo para no perder los cambios de dirección. */
+export const TOLERANCIA_FINTA = 0.15;
 
 export function crearFase(numero: number): Fase {
   return { id: `fase-${numero}`, nombre: `Fase ${numero}`, acciones: [] };
@@ -61,7 +99,9 @@ export function crearFase(numero: number): Fase {
 
 /** Jugadores que intervienen en una acción. */
 export function jugadoresDeAccion(a: Accion): string[] {
-  return a.tipo === 'pase' ? [a.actorId, a.receptorId] : [a.actorId];
+  if (a.tipo === 'pase') return [a.actorId, a.receptorId];
+  if (a.tipo === 'tackle') return [a.actorId, a.objetivoId];
+  return [a.actorId];
 }
 
 export function largoTrayectoria(puntos: Punto[]): number {
@@ -105,8 +145,17 @@ export function simplificarTrazo(puntos: Punto[], tolerancia = TOLERANCIA_TRAZO)
 export function posicionesAlInicioDeFase(jugada: Jugada, indiceFase: number): Map<string, Punto> {
   const pos = new Map(jugada.jugadores.map((j) => [j.id, j.pos]));
   for (let i = 0; i < indiceFase && i < jugada.fases.length; i++) {
-    for (const a of jugada.fases[i].acciones) {
-      if (a.tipo === 'carrera') pos.set(a.actorId, a.trayectoria[a.trayectoria.length - 1]);
+    const acciones = jugada.fases[i].acciones;
+    for (const a of acciones) {
+      if (esMovimiento(a)) pos.set(a.actorId, a.trayectoria[a.trayectoria.length - 1]);
+    }
+    // Los tackles se resuelven después: el placador termina donde termina su objetivo.
+    const finales = new Map(pos);
+    for (const a of acciones) {
+      if (a.tipo === 'tackle') {
+        const p = finales.get(a.objetivoId);
+        if (p) pos.set(a.actorId, p);
+      }
     }
   }
   return pos;
@@ -133,24 +182,56 @@ function nuevoId(fase: Fase, tipo: TipoAccion): string {
  * posición del jugador al inicio de la fase. Si el jugador ya tenía una carrera en esa fase,
  * se reemplaza. Un trazo demasiado corto no crea nada.
  */
-export function agregarCarrera(jugada: Jugada, indiceFase: number, actorId: string, trazo: Punto[]): Jugada {
+export function agregarCarrera(
+  jugada: Jugada,
+  indiceFase: number,
+  actorId: string,
+  trazo: Punto[],
+  tipo: TipoMovimiento = 'carrera',
+): Jugada {
   const fase = jugada.fases[indiceFase];
   const inicio = posicionesAlInicioDeFase(jugada, indiceFase).get(actorId);
   if (!fase || !inicio || trazo.length === 0) return jugada;
-  const completa = simplificarTrazo([inicio, ...trazo]);
+  const tolerancia = tipo === 'finta' ? TOLERANCIA_FINTA : TOLERANCIA_TRAZO;
+  const completa = simplificarTrazo([inicio, ...trazo], tolerancia);
   if (largoTrayectoria(completa) < LARGO_MINIMO_CARRERA) return jugada;
-  const trayectoria = completa.slice(1);
-  const existente = fase.acciones.find((a) => a.tipo === 'carrera' && a.actorId === actorId);
-  const accion: AccionCarrera = {
-    id: existente?.id ?? nuevoId(fase, 'carrera'),
-    tipo: 'carrera',
-    actorId,
-    trayectoria,
-  };
-  const acciones = existente
-    ? fase.acciones.map((a) => (a === existente ? accion : a))
-    : [...fase.acciones, accion];
+  const accion: AccionCarrera = { id: nuevoId(fase, tipo), tipo, actorId, trayectoria: completa.slice(1) };
+  return reemplazarMovimiento(jugada, indiceFase, accion);
+}
+
+/** Pone la acción que desplaza al actor, quitando la que tuviera antes en esa fase. */
+function reemplazarMovimiento(jugada: Jugada, indiceFase: number, accion: Accion): Jugada {
+  const fase = jugada.fases[indiceFase];
+  const i = fase.acciones.findIndex((a) => CATALOGO_ACCIONES[a.tipo].mueveAlActor && a.actorId === accion.actorId);
+  const acciones = fase.acciones.slice();
+  if (i === -1) acciones.push(accion);
+  else acciones[i] = accion;
   return reemplazarFase(jugada, indiceFase, { ...fase, acciones });
+}
+
+/** El actor placa a un rival. Reemplaza cualquier otro desplazamiento del actor en la fase. */
+export function agregarTackle(jugada: Jugada, indiceFase: number, actorId: string, objetivoId: string): Jugada {
+  const fase = jugada.fases[indiceFase];
+  const actor = jugada.jugadores.find((j) => j.id === actorId);
+  const objetivo = jugada.jugadores.find((j) => j.id === objetivoId);
+  if (!fase || !actor || !objetivo || actor.equipo === objetivo.equipo) return jugada;
+  const accion: AccionTackle = { id: nuevoId(fase, 'tackle'), tipo: 'tackle', actorId, objetivoId };
+  return reemplazarMovimiento(jugada, indiceFase, accion);
+}
+
+/** El actor patea el balón a un punto. Una patada por pateador y fase (la nueva reemplaza). */
+export function agregarPatada(
+  jugada: Jugada,
+  indiceFase: number,
+  actorId: string,
+  destino: Punto,
+  variante: VariantePatada,
+): Jugada {
+  const fase = jugada.fases[indiceFase];
+  if (!fase || !jugada.jugadores.some((j) => j.id === actorId)) return jugada;
+  const accion: AccionPatada = { id: nuevoId(fase, 'patada'), tipo: 'patada', actorId, destino, variante };
+  const acciones = fase.acciones.filter((a) => !(a.tipo === 'patada' && a.actorId === actorId));
+  return reemplazarFase(jugada, indiceFase, { ...fase, acciones: [...acciones, accion] });
 }
 
 /**

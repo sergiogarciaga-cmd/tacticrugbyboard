@@ -1,7 +1,18 @@
-import { CATALOGO_ACCIONES, segmentoPase, trayectoriaCompleta, type Accion } from '../modelo/acciones';
+import {
+  CATALOGO_ACCIONES,
+  NOMBRES_PATADA,
+  posicionesAlFinalDeFase,
+  posicionesAlInicioDeFase,
+  segmentoPase,
+  trayectoriaCompleta,
+  type Accion,
+} from '../modelo/acciones';
 import type { Jugada } from '../modelo/jugada';
 import type { Punto } from '../modelo/tipos';
-import { COLOR_PASE, COLORES_EQUIPO } from './colores';
+import { COLOR_PASE, COLOR_PATADA, COLOR_TACKLE, COLORES_EQUIPO } from './colores';
+import { arco, recortar, rutaSvg, zigzag } from './geometria';
+
+export { rutaSvg } from './geometria';
 
 interface Props {
   jugada: Jugada;
@@ -14,32 +25,13 @@ const ANCHO_TRAZO = 3;
 /** Radio (m) de la ficha: las flechas se recortan para no quedar debajo de ella. */
 const RADIO_FICHA = 1.3;
 
-/** Recorta una polilínea en sus extremos (m), sin dejarla vacía. */
-export function recortar(puntos: Punto[], alInicio: number, alFinal: number): Punto[] {
-  if (puntos.length < 2) return puntos;
-  const largo = puntos.slice(1).reduce((t, p, i) => t + Math.hypot(p.x - puntos[i].x, p.y - puntos[i].y), 0);
-  if (largo <= alInicio + alFinal + 0.5) return puntos;
-  const mover = (a: Punto, b: Punto, d: number): Punto => {
-    const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return { x: a.x + ((b.x - a.x) * d) / l, y: a.y + ((b.y - a.y) * d) / l };
-  };
-  const r = puntos.slice();
-  r[0] = mover(r[0], r[1], Math.min(alInicio, Math.hypot(r[1].x - r[0].x, r[1].y - r[0].y) * 0.9));
-  const n = r.length - 1;
-  r[n] = mover(r[n], r[n - 1], Math.min(alFinal, Math.hypot(r[n].x - r[n - 1].x, r[n].y - r[n - 1].y) * 0.9));
-  return r;
-}
-
-export function rutaSvg(puntos: Punto[]): string {
-  return puntos.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ');
-}
-
 /** Puntas de flecha en metros, para que mantengan el tamaño relativo a la cancha. */
 export function DefinicionesFlechas() {
   const colores = {
     'punta-ataque': COLORES_EQUIPO.ataque.trazo,
     'punta-defensa': COLORES_EQUIPO.defensa.trazo,
     'punta-pase': COLOR_PASE,
+    'punta-patada': COLOR_PATADA,
   };
   return (
     <defs>
@@ -62,41 +54,89 @@ export function DefinicionesFlechas() {
   );
 }
 
-interface Geometria {
-  puntos: Punto[];
+/** Marca "X" de tackle, en metros. */
+export function MarcaTackle({ punto, opacidad = 1 }: { punto: Punto; opacidad?: number }) {
+  const r = 1.1;
+  return (
+    <g transform={`translate(${punto.x} ${punto.y})`} opacity={opacidad} pointerEvents="none">
+      <path d={`M${-r} ${-r} L${r} ${r} M${r} ${-r} L${-r} ${r}`} stroke="#111" strokeWidth={0.75} strokeLinecap="round" />
+      <path d={`M${-r} ${-r} L${r} ${r} M${r} ${-r} L${-r} ${r}`} stroke={COLOR_TACKLE} strokeWidth={0.45} strokeLinecap="round" />
+    </g>
+  );
+}
+
+interface Dibujo {
+  d: string;
   color: string;
-  punta: string;
-  /** Para carreras: ficha fantasma en el destino. */
+  punta?: string;
+  guiones?: string;
   destino?: { pos: Punto; numero: number };
+  tackle?: Punto;
+  etiqueta?: { pos: Punto; texto: string };
 }
 
-function geometria(jugada: Jugada, indiceFase: number, a: Accion): Geometria | undefined {
-  if (a.tipo === 'carrera') {
-    const actor = jugada.jugadores.find((j) => j.id === a.actorId);
-    const equipo = actor?.equipo ?? 'ataque';
-    const completa = trayectoriaCompleta(jugada, indiceFase, a);
-    return {
-      puntos: recortar(completa, RADIO_FICHA, RADIO_FICHA),
-      color: COLORES_EQUIPO[equipo].trazo,
-      punta: `punta-${equipo}`,
-      destino: actor && { pos: completa[completa.length - 1], numero: actor.numero },
-    };
+function dibujoDe(jugada: Jugada, indiceFase: number, a: Accion): Dibujo | undefined {
+  const equipoDe = (id: string) => jugada.jugadores.find((j) => j.id === id)?.equipo ?? 'ataque';
+  switch (a.tipo) {
+    case 'carrera':
+    case 'finta': {
+      const actor = jugada.jugadores.find((j) => j.id === a.actorId);
+      const equipo = equipoDe(a.actorId);
+      const completa = trayectoriaCompleta(jugada, indiceFase, a);
+      const recortada = recortar(completa, RADIO_FICHA, RADIO_FICHA);
+      return {
+        d: rutaSvg(a.tipo === 'finta' ? zigzag(recortada) : recortada),
+        color: COLORES_EQUIPO[equipo].trazo,
+        punta: `punta-${equipo}`,
+        destino: actor && { pos: completa[completa.length - 1], numero: actor.numero },
+      };
+    }
+    case 'pase': {
+      const seg = segmentoPase(jugada, indiceFase, a);
+      return (
+        seg && {
+          d: rutaSvg(recortar(seg, RADIO_FICHA, RADIO_FICHA + 0.2)),
+          color: COLOR_PASE,
+          punta: 'punta-pase',
+          guiones: '9 7',
+        }
+      );
+    }
+    case 'tackle': {
+      const desde = posicionesAlInicioDeFase(jugada, indiceFase).get(a.actorId);
+      const hasta = posicionesAlFinalDeFase(jugada, indiceFase).get(a.objetivoId);
+      if (!desde || !hasta) return undefined;
+      return {
+        d: rutaSvg(recortar([desde, hasta], RADIO_FICHA, 0.6)),
+        color: COLORES_EQUIPO[equipoDe(a.actorId)].trazo,
+        tackle: hasta,
+      };
+    }
+    case 'patada': {
+      const desde = posicionesAlFinalDeFase(jugada, indiceFase).get(a.actorId);
+      if (!desde) return undefined;
+      const [p0, p1] = recortar([desde, a.destino], RADIO_FICHA, 0.3);
+      const comba = a.variante === 'grubber' ? 0 : a.variante === 'box' ? 0.35 : 0.2;
+      return {
+        d: arco(p0, p1, comba),
+        color: COLOR_PATADA,
+        punta: 'punta-patada',
+        guiones: a.variante === 'grubber' ? '2 4' : '1 5',
+        etiqueta: { pos: { x: a.destino.x, y: a.destino.y - 1.6 }, texto: NOMBRES_PATADA[a.variante] },
+      };
+    }
   }
-  const seg = segmentoPase(jugada, indiceFase, a);
-  return seg && { puntos: recortar(seg, RADIO_FICHA, RADIO_FICHA + 0.2), color: COLOR_PASE, punta: 'punta-pase' };
 }
 
-/** Dibuja las acciones de la fase como flechas. El trazo depende del tipo, según el catálogo. */
+/** Dibuja las acciones de la fase. El estilo de cada tipo sale del catálogo y de su dibujo. */
 export function CapaAcciones({ jugada, indiceFase, alTocar }: Props) {
   const fase = jugada.fases[indiceFase];
   if (!fase) return null;
   return (
     <g className="capa-acciones" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {fase.acciones.map((a) => {
-        const g = geometria(jugada, indiceFase, a);
+        const g = dibujoDe(jugada, indiceFase, a);
         if (!g) return null;
-        const d = rutaSvg(g.puntos);
-        const discontinuo = CATALOGO_ACCIONES[a.tipo].trazo === 'discontinuo';
         return (
           <g
             key={a.id}
@@ -113,7 +153,7 @@ export function CapaAcciones({ jugada, indiceFase, alTocar }: Props) {
             }
           >
             <title>{CATALOGO_ACCIONES[a.tipo].nombre}</title>
-            {alTocar && <path d={d} stroke="transparent" strokeWidth={2.5} />}
+            {alTocar && <path d={g.d} stroke="transparent" strokeWidth={2.5} />}
             {g.destino && (
               <g transform={`translate(${g.destino.pos.x} ${g.destino.pos.y})`} opacity={0.75}>
                 <circle
@@ -138,13 +178,28 @@ export function CapaAcciones({ jugada, indiceFase, alTocar }: Props) {
               </g>
             )}
             <path
-              d={d}
+              d={g.d}
               stroke={g.color}
               strokeWidth={ANCHO_TRAZO}
               vectorEffect="non-scaling-stroke"
-              strokeDasharray={discontinuo ? '9 7' : undefined}
-              markerEnd={`url(#${g.punta})`}
+              strokeDasharray={g.guiones}
+              markerEnd={g.punta ? `url(#${g.punta})` : undefined}
             />
+            {g.tackle && <MarcaTackle punto={g.tackle} />}
+            {g.etiqueta && (
+              <text
+                x={g.etiqueta.pos.x}
+                y={g.etiqueta.pos.y}
+                fill={g.color}
+                stroke="none"
+                fontSize={1.3}
+                fontWeight={600}
+                textAnchor="middle"
+                fontFamily="system-ui, sans-serif"
+              >
+                {g.etiqueta.texto}
+              </text>
+            )}
           </g>
         );
       })}

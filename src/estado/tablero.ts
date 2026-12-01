@@ -3,16 +3,20 @@ import {
   agregarCarrera,
   agregarFase,
   agregarPase,
+  agregarPatada,
+  agregarTackle,
   eliminarAccion,
   eliminarFase,
   limpiarFase,
+  type TipoMovimiento,
+  type VariantePatada,
 } from '../modelo/acciones';
 import { crearJugadaInicial } from '../modelo/formaciones';
 import { moverJugador, soltarBalon, type Jugada } from '../modelo/jugada';
 import { obtenerModalidad } from '../modelo/modalidades';
 import type { Modalidad, Punto } from '../modelo/tipos';
 
-export type Herramienta = 'mover' | 'carrera' | 'pase' | 'borrar';
+export type Herramienta = 'mover' | 'carrera' | 'finta' | 'pase' | 'patada' | 'tackle' | 'borrar';
 
 export const VELOCIDADES = [0.5, 1, 2] as const;
 
@@ -29,11 +33,15 @@ interface EstadoTablero extends Reproduccion {
   jugada: Jugada;
   herramienta: Herramienta;
   faseActiva: number;
+  variantePatada: VariantePatada;
   elegirHerramienta: (h: Herramienta) => void;
+  elegirVariantePatada: (v: VariantePatada) => void;
   moverJugador: (id: string, destino: Punto) => void;
   soltarBalon: (punto: Punto) => void;
-  agregarCarrera: (actorId: string, trazo: Punto[]) => void;
+  agregarCarrera: (actorId: string, trazo: Punto[], tipo?: TipoMovimiento) => void;
   agregarPase: (actorId: string, receptorId: string) => void;
+  agregarTackle: (actorId: string, objetivoId: string) => void;
+  agregarPatada: (actorId: string, destino: Punto) => void;
   eliminarAccion: (accionId: string) => void;
   limpiarFase: () => void;
   elegirFase: (indice: number) => void;
@@ -61,16 +69,24 @@ export const usarTablero = create<EstadoTablero>((set) => ({
   jugada: crearJugadaInicial(modalidadInicial),
   herramienta: 'mover',
   faseActiva: 0,
+  variantePatada: 'box',
   tiempo: null,
   reproduciendo: false,
   velocidad: 1,
   bucle: false,
   elegirHerramienta: (herramienta) => set({ herramienta, ...editar }),
+  elegirVariantePatada: (variantePatada) => set({ variantePatada, herramienta: 'patada', ...editar }),
   moverJugador: (id, destino) =>
     set((s) => ({ jugada: moverJugador(s.jugada, s.modalidad.cancha, id, destino) })),
   soltarBalon: (punto) => set((s) => ({ jugada: soltarBalon(s.jugada, s.modalidad.cancha, punto) })),
-  agregarCarrera: (actorId, trazo) =>
-    set((s) => ({ jugada: agregarCarrera(s.jugada, s.faseActiva, actorId, trazo) })),
+  agregarCarrera: (actorId, trazo, tipo) =>
+    set((s) => ({ jugada: agregarCarrera(s.jugada, s.faseActiva, actorId, trazo, tipo) })),
+  agregarTackle: (actorId, objetivoId) =>
+    set((s) => ({ jugada: agregarTackle(s.jugada, s.faseActiva, actorId, objetivoId) })),
+  agregarPatada: (actorId, destino) =>
+    set((s) => ({
+      jugada: agregarPatada(s.jugada, s.faseActiva, actorId, destino, s.variantePatada),
+    })),
   agregarPase: (actorId, receptorId) =>
     set((s) => ({ jugada: agregarPase(s.jugada, s.faseActiva, actorId, receptorId) })),
   eliminarAccion: (accionId) =>

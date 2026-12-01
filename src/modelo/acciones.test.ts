@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   agregarCarrera,
   agregarFase,
+  agregarPatada,
+  agregarTackle,
   eliminarFase,
   agregarPase,
   CATALOGO_ACCIONES,
@@ -190,5 +192,55 @@ describe('fases', () => {
     j = agregarCarrera(j, 1, 'ataque-10', [{ x: 45, y: 27 }]);
     j = eliminarFase(j, 1);
     expect(posicionesAlInicioDeFase(j, 1).get('ataque-10')).toEqual(posDe(j, 'ataque-10'));
+  });
+});
+
+describe('finta, tackle y patada en el modelo', () => {
+  it('la finta reemplaza a la carrera del mismo jugador y conserva más detalle', () => {
+    let j = agregarCarrera(base(), 0, 'ataque-10', [{ x: 45, y: 27 }]);
+    j = agregarCarrera(j, 0, 'ataque-10', [{ x: 36, y: 27.2 }, { x: 38, y: 26.8 }, { x: 40, y: 27.2 }], 'finta');
+    expect(j.fases[0].acciones).toHaveLength(1);
+    const a = j.fases[0].acciones[0] as AccionCarrera;
+    expect(a.tipo).toBe('finta');
+    expect(a.trayectoria.length).toBeGreaterThan(1);
+  });
+
+  it('el tackle es solo contra un rival y reemplaza la carrera del placador', () => {
+    let j = agregarCarrera(base(), 0, 'defensa-10', [{ x: 60, y: 40 }]);
+    expect(agregarTackle(j, 0, 'defensa-10', 'defensa-12')).toBe(j);
+    j = agregarTackle(j, 0, 'defensa-10', 'ataque-10');
+    expect(j.fases[0].acciones).toEqual([
+      { id: expect.any(String), tipo: 'tackle', actorId: 'defensa-10', objetivoId: 'ataque-10' },
+    ]);
+  });
+
+  it('el placador termina la fase donde termina su objetivo', () => {
+    let j = agregarFase(base());
+    j = agregarCarrera(j, 0, 'ataque-10', [{ x: 45, y: 27 }]);
+    j = agregarTackle(j, 0, 'defensa-10', 'ataque-10');
+    expect(posicionesAlInicioDeFase(j, 1).get('defensa-10')).toEqual({ x: 45, y: 27 });
+  });
+
+  it('una nueva patada del mismo pateador reemplaza la anterior', () => {
+    let j = agregarPatada(base(), 0, 'ataque-9', { x: 60, y: 10 }, 'box');
+    j = agregarPatada(j, 0, 'ataque-9', { x: 70, y: 5 }, 'cruzada');
+    expect(j.fases[0].acciones).toEqual([
+      { id: expect.any(String), tipo: 'patada', actorId: 'ataque-9', destino: { x: 70, y: 5 }, variante: 'cruzada' },
+    ]);
+  });
+
+  it('el catálogo marca qué acciones desplazan al actor', () => {
+    expect(CATALOGO_ACCIONES.tackle.mueveAlActor).toBe(true);
+    expect(CATALOGO_ACCIONES.patada.mueveAlActor).toBe(false);
+    expect(CATALOGO_ACCIONES.finta.trazo).toBe('zigzag');
+  });
+
+  it('validarJugada revisa el objetivo del tackle', () => {
+    const j = base();
+    const mala: Jugada = {
+      ...j,
+      fases: [{ ...j.fases[0], acciones: [{ id: 't', tipo: 'tackle', actorId: 'defensa-1', objetivoId: 'nadie' }] }],
+    };
+    expect(validarJugada(mala, cancha)).toEqual(['La acción t usa un jugador inexistente: nadie']);
   });
 });
