@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usarTablero, type Herramienta } from './estado/tablero';
 import { NOMBRES_PATADA, posicionesAlInicioDeFase, type VariantePatada } from './modelo/acciones';
 import { LARGO_MAXIMO_TEXTO, NOMBRES_SIMBOLO, type TipoSimbolo } from './modelo/anotaciones';
@@ -13,7 +13,17 @@ import { CapaAnotar } from './vista/CapaAnotar';
 import { CapaDibujo, type HerramientaDibujo } from './vista/CapaDibujo';
 import { FichaBalon } from './vista/FichaBalon';
 import { FichaJugador } from './vista/FichaJugador';
+import { buscarLibro } from './modelo/biblioteca';
+import { CATEGORIAS } from './modelo/jugada';
+import { PanelLibros } from './vista/PanelLibros';
 import { Reproductor } from './vista/Reproductor';
+
+const TEXTO_GUARDADO = {
+  cargando: 'Cargando…',
+  guardando: 'Guardando…',
+  guardado: 'Guardado en este dispositivo',
+  'sin-almacen': 'Este navegador no permite guardar: exporta tus jugadas',
+} as const;
 
 const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
   { id: 'mover', nombre: 'Mover', ayuda: 'Arrastra jugadores, balón, símbolos y textos' },
@@ -30,6 +40,8 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; ayuda: string }[] = [
 
 export function App() {
   const t = usarTablero();
+  const [panelAbierto, setPanelAbierto] = useState(false);
+  const libroActivo = buscarLibro(t.biblioteca, t.libroActivoId);
   const { modalidad, jugada, herramienta, faseActiva, tiempo, reproduciendo } = t;
   const nombrePosicion = useMemo(
     () => new Map(modalidad.plantilla.map((p) => [p.numero, p.posicion])),
@@ -85,9 +97,23 @@ export function App() {
   return (
     <div className="app">
       <header className="barra">
-        <h1>Pizarra táctica de rugby</h1>
-        <span className="modalidad">{modalidad.nombre}</span>
-        <span className="leyenda">
+        <button
+          type="button"
+          className="boton"
+          aria-pressed={panelAbierto}
+          aria-controls="panel-libros"
+          onClick={() => setPanelAbierto(!panelAbierto)}
+        >
+          Libros de jugadas
+        </button>
+        <div className="jugada-abierta">
+          <span className="nombre">{jugada.nombre}</span>
+          <span className="ruta">
+            {libroActivo?.nombre} · {CATEGORIAS[jugada.categoria]} · {modalidad.nombre}
+          </span>
+        </div>
+        <span className="estado-guardado" role="status">{TEXTO_GUARDADO[t.estadoGuardado]}</span>
+        <span className="leyenda" aria-hidden="true">
           <span className="punto ataque" /> Ataque
           <span className="punto defensa" /> Defensa
         </span>
@@ -150,6 +176,12 @@ export function App() {
         )}
         <span className="ayuda">{modoVista ? 'Viendo la animación. Toca una herramienta para editar.' : ayuda}</span>
       </nav>
+      <div className="cuerpo">
+      {panelAbierto && (
+        <div id="panel-libros">
+          <PanelLibros alCerrar={() => setPanelAbierto(false)} />
+        </div>
+      )}
       <main className={`tablero ${modoVista ? 'modo-vista' : ''}`}>
         <Cancha cancha={modalidad.cancha}>
           <CapaAnotaciones
@@ -200,6 +232,7 @@ export function App() {
           )}
         </Cancha>
       </main>
+      </div>
       <Reproductor
         linea={linea}
         nombresFases={jugada.fases.map((f) => f.nombre)}

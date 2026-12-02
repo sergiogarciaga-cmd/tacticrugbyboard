@@ -20,9 +20,12 @@ npm run build      # compilación de producción
   - `cancha.ts`: geometría de la cancha (líneas, postes, límites) generada desde la configuración.
   - `jugada.ts`: documento de jugada (jugadores, balón) y operaciones puras para moverlos.
   - `formaciones.ts`: formación inicial de cada equipo.
+  - `biblioteca.ts`: libros de jugadas y jugadas con categoría (crear, renombrar, duplicar, eliminar).
+  - `intercambio.ts`: exportar e importar jugadas y libros en JSON, con validación.
   - `anotaciones.ts`: símbolos, textos y figuras libres de cada fase (no se animan).
   - `acciones.ts`: fases y acciones (carrera, finta, pase, patada, tackle) con un catálogo extensible de tipos.
 - `src/motor/`: motor de animación puro. `calcularLineaDeTiempo(jugada)` calcula los tiempos de cada acción y `estadoEn(linea, t)` devuelve dónde están jugadores y balón en el instante t.
+- `src/persistencia/`: guardado automático de la biblioteca en el dispositivo (IndexedDB), detrás de una interfaz `Almacen`.
 - `src/estado/`: estado de la aplicación (Zustand), que llama a las operaciones del modelo.
 - `src/vista/`: componentes React que dibujan el modelo en SVG. El `viewBox` está en metros,
   así la cancha escala a cualquier pantalla.
@@ -37,4 +40,4 @@ in-goal tienen x negativo o mayor que 100), `y` a lo ancho (0 = touch superior, 
 3. Dibujo de carrera (flecha continua) y pase (flecha discontinua). ✅
 4. Motor de animación y línea de tiempo por fases. ✅
 5. Resto de herramientas: finta, tackle, patadas, símbolos (ruck, maul, scrum, line-out, punto de encuentro), texto y dibujo libre. ✅
-6. Libros de jugadas, guardado local y exportar/importar JSON.
+6. Libros de jugadas, guardado local y exportar/importar JSON. ✅

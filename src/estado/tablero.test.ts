@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { bibliotecaInicial } from '../modelo/biblioteca';
+import { exportarJugada } from '../modelo/intercambio';
+import { RUGBY_15 } from '../modelo/modalidades';
 import { usarTablero } from './tablero';
 
 const estado = () => usarTablero.getState();
@@ -54,5 +57,64 @@ describe('fases', () => {
     estado().eliminarFaseActiva();
     expect(estado().jugada.fases).toHaveLength(1);
     expect(estado().faseActiva).toBe(0);
+  });
+});
+
+describe('libros de jugadas', () => {
+  beforeEach(() => {
+    estado().cargarBiblioteca(bibliotecaInicial(RUGBY_15));
+  });
+
+  it('los cambios del tablero se guardan en la jugada del libro', () => {
+    estado().agregarFase();
+    const libro = estado().biblioteca.libros[0];
+    expect(libro.jugadas[0].fases).toHaveLength(2);
+  });
+
+  it('crear una jugada la abre en el tablero', () => {
+    estado().crearJugada('Salida al 15', 'salida');
+    expect(estado().jugada).toMatchObject({ nombre: 'Salida al 15', categoria: 'salida' });
+    expect(estado().biblioteca.libros[0].jugadas).toHaveLength(2);
+  });
+
+  it('eliminar la jugada abierta abre otra, y si no queda ninguna crea una nueva', () => {
+    estado().crearJugada('B', 'defensa');
+    const b = estado().jugada.id;
+    estado().eliminarJugada(b);
+    expect(estado().jugada.id).not.toBe(b);
+    estado().eliminarJugada(estado().jugada.id);
+    expect(estado().biblioteca.libros[0].jugadas).toHaveLength(1);
+    expect(estado().jugada.id).toBe(estado().biblioteca.libros[0].jugadas[0].id);
+  });
+
+  it('crear un libro lo deja activo con una jugada; eliminarlo vuelve al anterior', () => {
+    const primero = estado().libroActivoId;
+    estado().crearLibro('Line-outs');
+    const nuevo = estado().libroActivoId;
+    expect(nuevo).not.toBe(primero);
+    expect(estado().biblioteca.libros.find((l) => l.id === nuevo)!.jugadas).toHaveLength(1);
+    estado().eliminarLibro(nuevo);
+    expect(estado().libroActivoId).toBe(primero);
+  });
+
+  it('eliminar el único libro deja una biblioteca nueva utilizable', () => {
+    estado().eliminarLibro(estado().libroActivoId);
+    expect(estado().biblioteca.libros).toHaveLength(1);
+    expect(estado().biblioteca.libros[0].jugadas.some((j) => j.id === estado().jugada.id)).toBe(true);
+  });
+
+  it('renombrar la jugada abierta actualiza el tablero', () => {
+    estado().renombrarJugada(estado().jugada.id, 'Cruce');
+    expect(estado().jugada.nombre).toBe('Cruce');
+  });
+
+  it('importa una jugada exportada en el libro activo', () => {
+    estado().agregarFase();
+    const texto = exportarJugada(estado().jugada);
+    const r = estado().importarTexto(texto);
+    expect(r.ok).toBe(true);
+    expect(estado().biblioteca.libros[0].jugadas).toHaveLength(2);
+    expect(estado().jugada.fases).toHaveLength(2);
+    expect(estado().importarTexto('basura')).toEqual({ ok: false, mensaje: 'El archivo no es un JSON válido.' });
   });
 });
