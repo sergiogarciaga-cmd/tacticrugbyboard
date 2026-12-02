@@ -1,3 +1,4 @@
+import type { Anotacion } from './anotaciones';
 import type { Jugada } from './jugada';
 import type { Punto } from './tipos';
 
@@ -84,6 +85,8 @@ export interface Fase {
   id: string;
   nombre: string;
   acciones: Accion[];
+  /** Símbolos, textos y figuras que se muestran durante la fase. No se animan. */
+  anotaciones: Anotacion[];
 }
 
 /** Longitud mínima (m) para que un trazo cuente como carrera. */
@@ -94,7 +97,7 @@ export const TOLERANCIA_TRAZO = 0.3;
 export const TOLERANCIA_FINTA = 0.15;
 
 export function crearFase(numero: number): Fase {
-  return { id: `fase-${numero}`, nombre: `Fase ${numero}`, acciones: [] };
+  return { id: `fase-${numero}`, nombre: `Fase ${numero}`, acciones: [], anotaciones: [] };
 }
 
 /** Jugadores que intervienen en una acción. */

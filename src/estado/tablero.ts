@@ -11,12 +11,29 @@ import {
   type TipoMovimiento,
   type VariantePatada,
 } from '../modelo/acciones';
+import {
+  agregarAnotacion,
+  eliminarAnotacion,
+  moverAnotacion,
+  type NuevaAnotacion,
+  type TipoSimbolo,
+} from '../modelo/anotaciones';
 import { crearJugadaInicial } from '../modelo/formaciones';
 import { moverJugador, soltarBalon, type Jugada } from '../modelo/jugada';
 import { obtenerModalidad } from '../modelo/modalidades';
 import type { Modalidad, Punto } from '../modelo/tipos';
 
-export type Herramienta = 'mover' | 'carrera' | 'finta' | 'pase' | 'patada' | 'tackle' | 'borrar';
+export type Herramienta =
+  | 'mover'
+  | 'carrera'
+  | 'finta'
+  | 'pase'
+  | 'patada'
+  | 'tackle'
+  | 'simbolo'
+  | 'texto'
+  | 'lapiz'
+  | 'borrar';
 
 export const VELOCIDADES = [0.5, 1, 2] as const;
 
@@ -34,6 +51,14 @@ interface EstadoTablero extends Reproduccion {
   herramienta: Herramienta;
   faseActiva: number;
   variantePatada: VariantePatada;
+  simbolo: TipoSimbolo;
+  textoNuevo: string;
+  elegirSimbolo: (s: TipoSimbolo) => void;
+  escribirTexto: (t: string) => void;
+  agregarAnotacion: (a: NuevaAnotacion) => void;
+  moverAnotacion: (id: string, destino: Punto) => void;
+  /** Borra una acción o una anotación de la fase activa. */
+  eliminarElemento: (id: string) => void;
   elegirHerramienta: (h: Herramienta) => void;
   elegirVariantePatada: (v: VariantePatada) => void;
   moverJugador: (id: string, destino: Punto) => void;
@@ -70,6 +95,16 @@ export const usarTablero = create<EstadoTablero>((set) => ({
   herramienta: 'mover',
   faseActiva: 0,
   variantePatada: 'box',
+  simbolo: 'ruck',
+  textoNuevo: 'Nota',
+  elegirSimbolo: (simbolo) => set({ simbolo, herramienta: 'simbolo', ...editar }),
+  escribirTexto: (textoNuevo) => set({ textoNuevo }),
+  agregarAnotacion: (a) =>
+    set((s) => ({ jugada: agregarAnotacion(s.jugada, s.modalidad.cancha, s.faseActiva, a) })),
+  moverAnotacion: (id, destino) =>
+    set((s) => ({ jugada: moverAnotacion(s.jugada, s.modalidad.cancha, s.faseActiva, id, destino) })),
+  eliminarElemento: (id) =>
+    set((s) => ({ jugada: eliminarAnotacion(eliminarAccion(s.jugada, s.faseActiva, id), s.faseActiva, id) })),
   tiempo: null,
   reproduciendo: false,
   velocidad: 1,

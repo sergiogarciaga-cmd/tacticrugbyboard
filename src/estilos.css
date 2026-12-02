@@ -208,3 +208,33 @@ body,
   padding: 4px 10px;
   font-size: 0.85rem;
 }
+
+.herramientas .herramienta {
+  padding: 8px 12px;
+}
+
+.campo-texto {
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--texto);
+  background: #0c1b13;
+  border: 1px solid #3c6b4a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-height: 40px;
+  width: min(260px, 60vw);
+}
+
+.campo-texto:focus-visible,
+.boton:focus-visible {
+  outline: 2px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.anotacion.modo-mover {
+  cursor: grab;
+}
+
+.anotacion.modo-borrar {
+  cursor: pointer;
+}

@@ -20,6 +20,7 @@ npm run build      # compilación de producción
   - `cancha.ts`: geometría de la cancha (líneas, postes, límites) generada desde la configuración.
   - `jugada.ts`: documento de jugada (jugadores, balón) y operaciones puras para moverlos.
   - `formaciones.ts`: formación inicial de cada equipo.
+  - `anotaciones.ts`: símbolos, textos y figuras libres de cada fase (no se animan).
   - `acciones.ts`: fases y acciones (carrera, finta, pase, patada, tackle) con un catálogo extensible de tipos.
 - `src/motor/`: motor de animación puro. `calcularLineaDeTiempo(jugada)` calcula los tiempos de cada acción y `estadoEn(linea, t)` devuelve dónde están jugadores y balón en el instante t.
 - `src/estado/`: estado de la aplicación (Zustand), que llama a las operaciones del modelo.
@@ -35,5 +36,5 @@ in-goal tienen x negativo o mayor que 100), `y` a lo ancho (0 = touch superior, 
 2. Jugadores (15 contra 15) y balón, arrastrables con el dedo o el ratón. ✅
 3. Dibujo de carrera (flecha continua) y pase (flecha discontinua). ✅
 4. Motor de animación y línea de tiempo por fases. ✅
-5. Resto de herramientas: finta, tackle y patadas ✅; ruck, maul, scrum, line-out, punto de encuentro y texto (pendiente).
+5. Resto de herramientas: finta, tackle, patadas, símbolos (ruck, maul, scrum, line-out, punto de encuentro), texto y dibujo libre. ✅
 6. Libros de jugadas, guardado local y exportar/importar JSON.
