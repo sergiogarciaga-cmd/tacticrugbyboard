@@ -1,5 +1,5 @@
 import { crearFase } from './acciones';
-import { idJugador, type Jugada, type Jugador } from './jugada';
+import { idJugador, type Categoria, type Jugada, type Jugador } from './jugada';
 import type { Modalidad, Punto } from './tipos';
 
 /**
@@ -52,10 +52,16 @@ export function formacionInicial(modalidad: Modalidad): Jugador[] {
   return jugadores;
 }
 
-export function crearJugadaInicial(modalidad: Modalidad, id = 'jugada-nueva'): Jugada {
+export function crearJugadaInicial(
+  modalidad: Modalidad,
+  id = 'jugada-nueva',
+  nombre = 'Nueva jugada',
+  categoria: Categoria = 'ataque-fases',
+): Jugada {
   return {
     id,
-    nombre: 'Nueva jugada',
+    nombre,
+    categoria,
     modalidad: modalidad.id,
     jugadores: formacionInicial(modalidad),
     balon: { portadorId: idJugador('ataque', 9) },

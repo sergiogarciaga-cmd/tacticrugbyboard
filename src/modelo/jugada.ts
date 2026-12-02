@@ -17,9 +17,21 @@ export interface Jugador {
 export type Balon = { portadorId: string } | { pos: Punto };
 
 /** Documento de una jugada: estado inicial (jugadores y balón) y fases ordenadas con acciones. */
+export type Categoria = 'salida' | 'lineout' | 'scrum' | 'ataque-fases' | 'defensa' | 'contraataque';
+
+export const CATEGORIAS: Record<Categoria, string> = {
+  salida: 'Salida',
+  lineout: 'Line-out',
+  scrum: 'Scrum',
+  'ataque-fases': 'Ataque de fases',
+  defensa: 'Defensa',
+  contraataque: 'Contraataque',
+};
+
 export interface Jugada {
   id: string;
   nombre: string;
+  categoria: Categoria;
   modalidad: ModalidadId;
   jugadores: Jugador[];
   balon: Balon;

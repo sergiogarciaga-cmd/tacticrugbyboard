@@ -18,8 +18,10 @@ import {
   type NuevaAnotacion,
   type TipoSimbolo,
 } from '../modelo/anotaciones';
+import * as B from '../modelo/biblioteca';
 import { crearJugadaInicial } from '../modelo/formaciones';
-import { moverJugador, soltarBalon, type Jugada } from '../modelo/jugada';
+import { importar } from '../modelo/intercambio';
+import { moverJugador, soltarBalon, type Categoria, type Jugada } from '../modelo/jugada';
 import { obtenerModalidad } from '../modelo/modalidades';
 import type { Modalidad, Punto } from '../modelo/tipos';
 
@@ -45,8 +47,32 @@ interface Reproduccion {
   bucle: boolean;
 }
 
-interface EstadoTablero extends Reproduccion {
+export type EstadoGuardado = 'cargando' | 'guardando' | 'guardado' | 'sin-almacen';
+
+interface Biblio {
+  biblioteca: B.Biblioteca;
+  libroActivoId: string;
+  estadoGuardado: EstadoGuardado;
+  /** Carga una biblioteca guardada y abre su primera jugada. */
+  cargarBiblioteca: (b: B.Biblioteca) => void;
+  marcarGuardado: (e: EstadoGuardado) => void;
+  abrirJugada: (libroId: string, jugadaId: string) => void;
+  crearLibro: (nombre: string) => void;
+  renombrarLibro: (libroId: string, nombre: string) => void;
+  duplicarLibro: (libroId: string) => void;
+  eliminarLibro: (libroId: string) => void;
+  crearJugada: (nombre: string, categoria: Categoria) => void;
+  renombrarJugada: (jugadaId: string, nombre: string) => void;
+  cambiarCategoria: (jugadaId: string, categoria: Categoria) => void;
+  duplicarJugada: (jugadaId: string) => void;
+  eliminarJugada: (jugadaId: string) => void;
+  /** Importa un archivo JSON. Devuelve un mensaje para mostrar al usuario. */
+  importarTexto: (texto: string) => { ok: boolean; mensaje: string };
+}
+
+interface EstadoTablero extends Reproduccion, Biblio {
   modalidad: Modalidad;
+  /** Jugada abierta en el tablero (copia de trabajo; cada cambio se guarda en su libro). */
   jugada: Jugada;
   herramienta: Herramienta;
   faseActiva: number;
@@ -89,9 +115,110 @@ const modalidadInicial = obtenerModalidad('rugby15');
 /** Toda edición vuelve al modo edición para que lo que se ve coincida con lo que se toca. */
 const editar = { tiempo: null, reproduciendo: false } as const;
 
-export const usarTablero = create<EstadoTablero>((set) => ({
+const bibliotecaDeInicio = B.bibliotecaInicial(modalidadInicial);
+
+/** Estado para abrir una jugada: vuelve a la fase 1 en modo edición. */
+function abrir(libroId: string, jugada: Jugada) {
+  return { libroActivoId: libroId, jugada, faseActiva: 0, ...editar };
+}
+
+export const usarTablero = create<EstadoTablero>((setBase, get) => {
+  // Todo cambio de la jugada abierta se copia a su libro, para que se guarde.
+  type Parcial = Partial<EstadoTablero>;
+  const set = (p: Parcial | ((s: EstadoTablero) => Parcial)) =>
+    setBase((s) => {
+      const r = typeof p === 'function' ? p(s) : p;
+      if (r.jugada && r.jugada !== s.jugada && !r.biblioteca) {
+        return { ...r, biblioteca: B.guardarJugada(s.biblioteca, r.libroActivoId ?? s.libroActivoId, r.jugada) };
+      }
+      return r;
+    });
+
+  /** Tras cambiar la biblioteca, abre una jugada válida (la indicada o la primera disponible). */
+  const abrirTras = (biblioteca: B.Biblioteca, libroId?: string, jugadaId?: string): Parcial => {
+    const s = get();
+    let b = biblioteca;
+    // Si el libro indicado no existe, se usa el activo o el primero que quede.
+    const libro =
+      (libroId && B.buscarLibro(b, libroId)) || B.buscarLibro(b, s.libroActivoId) || b.libros[0];
+    if (!libro) {
+      b = B.bibliotecaInicial(s.modalidad);
+      return { biblioteca: b, ...abrir(b.libros[0].id, b.libros[0].jugadas[0]) };
+    }
+    const elegida = libro.jugadas.find((j) => j.id === jugadaId) ?? libro.jugadas[0];
+    if (elegida) return { biblioteca: b, ...abrir(libro.id, elegida) };
+    // Libro vacío: se le crea una jugada para que el tablero siempre tenga algo abierto.
+    const creada = B.crearJugada(b, libro.id, s.modalidad, 'Nueva jugada', 'ataque-fases');
+    b = creada.biblioteca;
+    return { biblioteca: b, ...abrir(libro.id, B.buscarLibro(b, libro.id)!.jugadas[0]) };
+  };
+
+  return {
   modalidad: modalidadInicial,
-  jugada: crearJugadaInicial(modalidadInicial),
+  biblioteca: bibliotecaDeInicio,
+  libroActivoId: bibliotecaDeInicio.libros[0].id,
+  jugada: bibliotecaDeInicio.libros[0].jugadas[0],
+  estadoGuardado: 'cargando',
+  cargarBiblioteca: (b) => set(() => abrirTras(b)),
+  marcarGuardado: (estadoGuardado) => setBase({ estadoGuardado }),
+  abrirJugada: (libroId, jugadaId) => set(() => abrirTras(get().biblioteca, libroId, jugadaId)),
+  crearLibro: (nombre) =>
+    set((s) => {
+      const { biblioteca, libroId } = B.crearLibro(s.biblioteca, nombre);
+      return abrirTras(biblioteca, libroId);
+    }),
+  renombrarLibro: (libroId, nombre) => set((s) => ({ biblioteca: B.renombrarLibro(s.biblioteca, libroId, nombre) })),
+  duplicarLibro: (libroId) =>
+    set((s) => {
+      const { biblioteca, libroId: nuevo } = B.duplicarLibro(s.biblioteca, libroId);
+      return abrirTras(biblioteca, nuevo);
+    }),
+  eliminarLibro: (libroId) =>
+    set((s) => {
+      const biblioteca = B.eliminarLibro(s.biblioteca, libroId);
+      return libroId === s.libroActivoId ? abrirTras(biblioteca) : { biblioteca };
+    }),
+  crearJugada: (nombre, categoria) =>
+    set((s) => {
+      const { biblioteca, jugadaId } = B.crearJugada(s.biblioteca, s.libroActivoId, s.modalidad, nombre, categoria);
+      return abrirTras(biblioteca, s.libroActivoId, jugadaId);
+    }),
+  renombrarJugada: (jugadaId, nombre) =>
+    set((s) => {
+      const biblioteca = B.renombrarJugada(s.biblioteca, s.libroActivoId, jugadaId, nombre);
+      const abierta = jugadaId === s.jugada.id ? B.buscarLibro(biblioteca, s.libroActivoId)?.jugadas.find((j) => j.id === jugadaId) : undefined;
+      return abierta ? { biblioteca, jugada: abierta } : { biblioteca };
+    }),
+  cambiarCategoria: (jugadaId, categoria) =>
+    set((s) => {
+      const biblioteca = B.cambiarCategoria(s.biblioteca, s.libroActivoId, jugadaId, categoria);
+      const abierta = jugadaId === s.jugada.id ? B.buscarLibro(biblioteca, s.libroActivoId)?.jugadas.find((j) => j.id === jugadaId) : undefined;
+      return abierta ? { biblioteca, jugada: abierta } : { biblioteca };
+    }),
+  duplicarJugada: (jugadaId) =>
+    set((s) => {
+      const { biblioteca, jugadaId: nueva } = B.duplicarJugada(s.biblioteca, s.libroActivoId, jugadaId);
+      return abrirTras(biblioteca, s.libroActivoId, nueva);
+    }),
+  eliminarJugada: (jugadaId) =>
+    set((s) => {
+      const biblioteca = B.eliminarJugada(s.biblioteca, s.libroActivoId, jugadaId);
+      return jugadaId === s.jugada.id ? abrirTras(biblioteca, s.libroActivoId) : { biblioteca };
+    }),
+  importarTexto: (texto) => {
+    const r = importar(texto);
+    if (!r.ok) return { ok: false, mensaje: r.error };
+    const s = get();
+    if (r.tipo === 'libro') {
+      let { biblioteca, libroId } = B.crearLibro(s.biblioteca, r.nombre);
+      for (const j of r.jugadas) biblioteca = B.agregarJugada(biblioteca, libroId, j).biblioteca;
+      set(() => abrirTras(biblioteca, libroId));
+      return { ok: true, mensaje: `Libro «${r.nombre}» importado con ${r.jugadas.length} jugada(s).` };
+    }
+    const { biblioteca, jugadaId } = B.agregarJugada(s.biblioteca, s.libroActivoId, r.jugadas[0]);
+    set(() => abrirTras(biblioteca, s.libroActivoId, jugadaId));
+    return { ok: true, mensaje: `Jugada «${r.jugadas[0].nombre}» importada.` };
+  },
   herramienta: 'mover',
   faseActiva: 0,
   variantePatada: 'box',
@@ -139,7 +266,11 @@ export const usarTablero = create<EstadoTablero>((set) => ({
       return { jugada, faseActiva: Math.min(s.faseActiva, jugada.fases.length - 1), ...editar };
     }),
   reiniciar: () =>
-    set((s) => ({ jugada: crearJugadaInicial(s.modalidad, s.jugada.id), faseActiva: 0, ...editar })),
+    set((s) => ({
+      jugada: crearJugadaInicial(s.modalidad, s.jugada.id, s.jugada.nombre, s.jugada.categoria),
+      faseActiva: 0,
+      ...editar,
+    })),
   reproducir: (desde) => set({ tiempo: desde, reproduciendo: true }),
   pausar: () => set({ reproduciendo: false }),
   detener: () => set({ ...editar }),
@@ -153,4 +284,5 @@ export const usarTablero = create<EstadoTablero>((set) => ({
     }),
   elegirVelocidad: (velocidad) => set({ velocidad }),
   alternarBucle: () => set((s) => ({ bucle: !s.bucle })),
-}));
+  };
+});
